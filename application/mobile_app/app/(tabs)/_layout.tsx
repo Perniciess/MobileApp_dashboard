@@ -1,78 +1,44 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons'
 import FontAwesome from '@expo/vector-icons/FontAwesome'
 import { Tabs } from 'expo-router'
-import { Text, View } from 'react-native'
+import { StyleSheet } from 'react-native'
 
 export default function TabLayout() {
 	return (
 		<Tabs
 			screenOptions={{
-				tabBarActiveTintColor: '#FFFFFF',
-				tabBarInactiveTintColor: '#FFFFFF',
-				tabBarStyle: {
-					backgroundColor: '#101010',
-					borderTopWidth: 0,
-					height: 70,
-					position: 'absolute',
-					bottom: 40,
-					left: 40,
-					right: 40,
-					borderRadius: 20,
-					paddingBottom: 30,
-					paddingTop: 12,
-					margin: 8,
-				},
-				tabBarLabelStyle: {
-					fontSize: 12,
-					fontWeight: '600',
-					marginLeft: 8,
-				},
 				headerShown: false,
+				tabBarActiveTintColor: '#FFB267',
+				tabBarInactiveTintColor: '#B0B0B0',
+				tabBarShowLabel: false,
+				tabBarStyle: styles.tabBar,
 			}}
 		>
 			<Tabs.Screen
 				name="index"
 				options={{
-					title: ' ',
-					tabBarIcon: ({ focused }) => (
-						<View>
-							<Text>fdfd</Text>
-							<MaterialCommunityIcons
-								name="view-dashboard-outline"
-								size={28}
-								color="#FFFFFF"
-							/>
-						</View>
-
-					),
+					tabBarIcon: ({ color }) => <FontAwesome name="home" size={28} color={color} />,
 				}}
 			/>
 			<Tabs.Screen
-				name="rooms"
+				name="dashboard"
 				options={{
-					title: 'Rooms',
-					tabBarIcon: () => (
-						<MaterialCommunityIcons
-							name="door"
-							size={28}
-							color="#FFFFFF"
-						/>
-					),
+					tabBarIcon: ({ color }) => <FontAwesome name="cog" size={28} color={color} />,
 				}}
 			/>
 			<Tabs.Screen
 				name="user"
 				options={{
-					title: 'Profile',
-					tabBarIcon: () => (
-						<FontAwesome
-							size={24}
-							name="user"
-							color="#FFFFFF"
-						/>
-					),
+					tabBarIcon: ({ color }) => <FontAwesome name="user" size={28} color={color} />,
 				}}
 			/>
 		</Tabs>
 	)
 }
+
+const styles = StyleSheet.create({
+	tabBar: {
+		backgroundColor: '#211D1D',
+		borderTopWidth: 0,
+		height: 70,
+	},
+})

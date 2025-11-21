@@ -1,92 +1,92 @@
-import type { Message } from 'paho-mqtt'
-import { Client } from 'paho-mqtt'
-
-// src/hooks/useMqtt.ts
+import { Client, Message as PahoMessage } from 'paho-mqtt'
 import { useEffect, useState } from 'react'
 
-const MQTT_BROKER = 'test.mosquitto.org'
-const MQTT_PORT = 8080
+const MQTT_URL = 'wss://test.mosquitto.org:8081/mqtt'
+type Listener = (value: string) => void
 
-// Глобальные переменные
+const topicListeners = new Map<string, Set<Listener>>()
 let client: Client | null = null
-const subscribers: { topic: string, setValue: (v: string) => void }[] = []
 
-function initClient() {
+function generateClientId() {
+	return `app_${Math.random().toString(16).slice(2)}_${Date.now()}`
+}
+
+function initClient(): Client {
 	if (client)
 		return client
 
-	const clientId = `esp32_app_${Math.random().toString(16).slice(2)}`
+	client = new Client(MQTT_URL, generateClientId())
 
-	// Правильный WebSocket URL
-	client = new Client(`ws://${MQTT_BROKER}:${MQTT_PORT}/mqtt`, clientId)
-
-	client.onConnectionLost = (resp) => {
-		console.warn('MQTT connection lost:', resp.errorMessage)
+	client.onMessageArrived = (msg: PahoMessage) => {
+		const listeners = topicListeners.get(msg.destinationName)
+		if (listeners) {
+			listeners.forEach(fn => fn(msg.payloadString || ''))
+		}
 	}
 
-	// Глобальный обработчик — один на весь клиент
-	client.onMessageArrived = (message: Message) => {
-		const topic = message.destinationName
-		const payload = message.payloadString
-
-		// Рассылаем всем, кто подписан на этот топик
-		subscribers.forEach((sub) => {
-			if (sub.topic === topic) {
-				sub.setValue(payload)
-			}
-		})
+	client.onConnectionLost = () => {
+		console.warn('MQTT disconnected — reconnecting...')
+		setTimeout(connectClient, 2000)
 	}
+
+	connectClient()
+	return client
+}
+
+function connectClient() {
+	if (!client || client.isConnected())
+		return
 
 	client.connect({
-		useSSL: false,
-		timeout: 10,
 		keepAliveInterval: 60,
+		reconnect: true,
 		onSuccess: () => {
 			console.log('MQTT connected')
-
-			// Подписываемся на все накопленные топики
-			subscribers.forEach(({ topic }) => {
+			for (const topic of topicListeners.keys()) {
 				client?.subscribe(topic)
-				console.log(`Subscribed to ${topic}`)
-			})
+			}
 		},
 		onFailure: (err) => {
 			console.error('MQTT connect failed:', err)
+			setTimeout(connectClient, 2000)
 		},
 	})
+}
 
-	return client
+export function mqttPublish(topic: string, payload: string) {
+	const c = initClient()
+	if (!c.isConnected()) {
+		console.warn('MQTT not connected, skipping publish')
+		return
+	}
+
+	const msg = new PahoMessage(payload)
+	msg.destinationName = topic
+	c.send(msg)
 }
 
 export function useMqtt(topic: string, defaultValue = '0') {
 	const [value, setValue] = useState(defaultValue)
 
 	useEffect(() => {
-		const client = initClient()
+		const c = initClient()
 
-		// Добавляем подписку
-		const subscription = { topic, setValue }
-		subscribers.push(subscription)
+		if (!topicListeners.has(topic))
+			topicListeners.set(topic, new Set())
+		topicListeners.get(topic)?.add(setValue)
 
-		// Если уже подключены — подписываемся сразу
-		if (client.isConnected()) {
-			client.subscribe(topic)
-			console.log(`Subscribed to ${topic}`)
-		}
+		if (c.isConnected())
+			c.subscribe(topic)
 
-		// Очистка при размонтировании
 		return () => {
-			const index = subscribers.indexOf(subscription)
-			if (index !== -1) {
-				subscribers.splice(index, 1)
-			}
-
-			if (client.isConnected()) {
-				client.unsubscribe(topic)
-				console.log(`Unsubscribed from ${topic}`)
+			const listeners = topicListeners.get(topic)
+			listeners?.delete(setValue)
+			if (!listeners || listeners.size === 0) {
+				c.unsubscribe(topic)
+				topicListeners.delete(topic)
 			}
 		}
-	}, [topic]) // ← Только при смене topic
+	}, [topic])
 
 	return value
 }

@@ -1,68 +1,110 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons'
+import React, { useEffect, useState } from 'react'
 import { StyleSheet, Switch, Text, View } from 'react-native'
+import { useMqtt } from '@/hooks/useMqtt'
 
 interface UiCardProps {
 	title: string
 	iconName: string
 	topic: string
+	controlTopic: string
 	format?: 'int' | 'float'
+	publishMqtt: (topic: string, value: string) => void
 }
 
-export const UiCard: React.FC<UiCardProps> = ({ title, iconName }) => {
+export const UiCard: React.FC<UiCardProps> = ({
+	title,
+	iconName,
+	topic,
+	controlTopic,
+	format = 'int',
+	publishMqtt,
+}) => {
+	const rawValue = useMqtt(topic)
+	const controlValue = useMqtt(controlTopic, 'OFF')
+
+	const [isEnabled, setIsEnabled] = useState(controlValue === 'ON')
+
+	useEffect(() => {
+		setIsEnabled(controlValue === 'ON')
+	}, [controlValue])
+
+	const toggleSwitch = () => {
+		const newValue = !isEnabled
+		setIsEnabled(newValue)
+		publishMqtt(controlTopic, newValue ? 'ON' : 'OFF')
+	}
+
+	const value = format === 'int'
+		? Math.round(Number.parseFloat(rawValue)).toString()
+		: Number.parseFloat(rawValue).toFixed(1)
+
 	return (
 		<View style={styles.card}>
-			<View style={styles.header}>
-				<View style={styles.iconContainer}>
-					<MaterialCommunityIcons name={iconName as any} size={24} color="#101010" style={styles.icon} />
+			<View style={styles.infoBlock}>
+				<View style={styles.topRow}>
+					<Text style={styles.value}>{value}</Text>
+					<MaterialCommunityIcons name={iconName as any} size={32} color="#FFFFFF" />
 				</View>
-				<Switch style={styles.switch} trackColor={{ false: '#767577', true: '#34E0A1' }} />
+				<Text style={styles.label}>{title}</Text>
+				<View style={styles.separator} />
 			</View>
-			<Text style={styles.title}>{title}</Text>
+
+			<View style={styles.bottomBlock}>
+				<Switch
+					trackColor={{ false: '#4A4747', true: '#FFB267' }}
+					thumbColor={isEnabled ? '#1F1C1C' : '#EAEAEA'}
+					onValueChange={toggleSwitch}
+					value={isEnabled}
+					style={styles.switch}
+				/>
+			</View>
 		</View>
 	)
 }
 
 const styles = StyleSheet.create({
 	card: {
-		width: '45%',
-		maxWidth: 180,
-		aspectRatio: 1.2,
-		padding: 12,
-		borderRadius: 12,
-		borderWidth: 1,
-		borderColor: '#F7F7F7',
-		backgroundColor: '#F7F7F7',
-		alignItems: 'flex-start',
-		justifyContent: 'flex-start',
-		margin: 8,
-	},
-	header: {
-		flexDirection: 'row',
-		alignItems: 'flex-start',
-		marginBottom: 6,
+		width: '47%',
+		aspectRatio: 1.05,
+		backgroundColor: '#282424',
+		borderRadius: 18,
+		paddingHorizontal: 16,
+		paddingVertical: 12,
+		marginBottom: 14,
 		justifyContent: 'space-between',
-		width: '100%',
 	},
-	icon: {
-		color: '#101010',
+	infoBlock: {
+		flex: 7,
+		justifyContent: 'flex-start',
 	},
-	title: {
-		color: '#000000FF',
-		fontSize: 18,
-		fontWeight: '600',
-		marginLeft: 4,
-		marginTop: 2,
-	},
-	iconContainer: {
-		backgroundColor: '#FFFFFF',
-		borderRadius: 20,
-		width: 40,
-		height: 40,
-		justifyContent: 'center',
+	topRow: {
+		flexDirection: 'row',
+		justifyContent: 'space-between',
 		alignItems: 'center',
+		marginBottom: 8,
+	},
+	value: {
+		fontSize: 38,
+		color: '#FFFFFF',
+		fontWeight: '700',
+	},
+	label: {
+		color: '#D6D6D6',
+		fontSize: 15,
+		marginBottom: 12,
+	},
+	separator: {
+		width: '100%',
+		height: 1,
+		backgroundColor: 'rgba(255,255,255,0.12)',
+		marginBottom: 12,
+	},
+	bottomBlock: {
+		flex: 3,
+		justifyContent: 'center',
 	},
 	switch: {
-
+		alignSelf: 'flex-end',
 	},
-
 })

@@ -1,20 +1,17 @@
-// eslint.config.js
 import antfu from '@antfu/eslint-config'
 
 export default antfu({
 	react: true,
-	// typescript: true,
 	stylistic: {
-		indent: 'tab', // 4, or 'tab'
-		quotes: 'single', // or 'double'
+		indent: 'tab',
+		quotes: 'single', 
 	},
 	jsonc: true,
 	yaml: true,
-
 	typescript: {
 		tsconfigPath: 'tsconfig.json',
-		overrides: {
-			'no-use-before-define': 'on',
-		},
+	},
+	rules: {
+		'@typescript-eslint/no-use-before-define': ['error', { functions: true, classes: true, variables: false }],
 	},
 })
