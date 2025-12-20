@@ -1,22 +1,27 @@
+import { UiCard } from '@/components/ui-card'
+import { mqttPublish, useMqtt } from '@/hooks/useMqtt'
 import { LinearGradient } from 'expo-linear-gradient'
 import React from 'react'
-import { Dimensions, ImageBackground, StyleSheet, View } from 'react-native'
-import { UiCard } from '@/components/ui-card'
-import { mqttPublish } from '@/hooks/useMqtt'
+import { Dimensions, ImageBackground, StyleSheet, Switch, Text, View } from 'react-native'
 
 // eslint-disable-next-line ts/no-unsafe-assignment, ts/no-require-imports
 const image = require('../../assets/images/background.png')
 
 const { height } = Dimensions.get('window')
 
+const CONTROL_TOPIC = 'esp32/pernicies/control'
+
 export default function Tab() {
+	const control = useMqtt(CONTROL_TOPIC, 'OFF')
+	const enabled = control === 'ON'
+
+	const toggleSensors = () => {
+		mqttPublish(CONTROL_TOPIC, enabled ? 'OFF' : 'ON', { retained: true })
+	}
+
 	return (
 		<View style={styles.container}>
-			<ImageBackground
-				source={image}
-				style={styles.imageBackground}
-				resizeMode="cover"
-			>
+			<ImageBackground source={image} style={styles.imageBackground} resizeMode="cover">
 				<LinearGradient
 					colors={['transparent', '#211D1D']}
 					locations={[0.4, 1]}
@@ -24,36 +29,36 @@ export default function Tab() {
 				/>
 			</ImageBackground>
 
+			<View style={styles.controlRow}>
+				<Text style={styles.controlText}>Сбор данных</Text>
+				<Switch
+					trackColor={{ false: '#4A4747', true: '#FFB267' }}
+					thumbColor={enabled ? '#1F1C1C' : '#EAEAEA'}
+					value={enabled}
+					onValueChange={toggleSensors}
+				/>
+			</View>
+
 			<View style={styles.cardsContainer}>
 				<View style={styles.grid}>
 					<UiCard
 						iconName="water-outline"
 						title="Влажность"
 						topic="esp32/pernicies/humidity"
-						controlTopic="esp32/pernicies/control/humidity"
-						publishMqtt={mqttPublish}
+						enabled={enabled}
 					/>
 					<UiCard
 						iconName="temperature-celsius"
 						title="Температура"
 						topic="esp32/pernicies/temperature"
-						controlTopic="esp32/pernicies/control/temperature"
 						format="float"
-						publishMqtt={mqttPublish}
+						enabled={enabled}
 					/>
 					<UiCard
 						iconName="home-lightbulb-outline"
 						title="Освещение"
 						topic="esp32/pernicies/light"
-						controlTopic="esp32/pernicies/control/light"
-						publishMqtt={mqttPublish}
-					/>
-					<UiCard
-						iconName="human"
-						title="Движение"
-						topic="esp32/pernicies/motion"
-						controlTopic="esp32/pernicies/control/motion"
-						publishMqtt={mqttPublish}
+						enabled={enabled}
 					/>
 				</View>
 			</View>
@@ -76,6 +81,20 @@ const styles = StyleSheet.create({
 		width: '100%',
 		height: '100%',
 	},
+	controlRow: {
+		position: 'absolute',
+		top: 40,
+		left: 20,
+		right: 20,
+		flexDirection: 'row',
+		alignItems: 'center',
+		justifyContent: 'space-between',
+	},
+	controlText: {
+		color: '#FFFFFF',
+		fontSize: 16,
+	},
+
 	cardsContainer: {
 		position: 'absolute',
 		top: height * 0.45,

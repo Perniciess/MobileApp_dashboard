@@ -1,63 +1,62 @@
+import { useMqtt } from '@/hooks/useMqtt'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import React, { useEffect, useState } from 'react'
-import { StyleSheet, Switch, Text, View } from 'react-native'
-import { useMqtt } from '@/hooks/useMqtt'
+import { StyleSheet, Text, View } from 'react-native'
 
 interface UiCardProps {
 	title: string
 	iconName: string
 	topic: string
-	controlTopic: string
+	enabled: boolean        
 	format?: 'int' | 'float'
-	publishMqtt: (topic: string, value: string) => void
 }
 
 export const UiCard: React.FC<UiCardProps> = ({
 	title,
 	iconName,
 	topic,
-	controlTopic,
+	enabled,
 	format = 'int',
-	publishMqtt,
 }) => {
-	const rawValue = useMqtt(topic)
-	const controlValue = useMqtt(controlTopic, 'OFF')
-
-	const [isEnabled, setIsEnabled] = useState(controlValue === 'ON')
+	const rawValue = useMqtt(topic, '0')
+	const [lastValidValue, setLastValidValue] = useState('0')
 
 	useEffect(() => {
-		setIsEnabled(controlValue === 'ON')
-	}, [controlValue])
+		const n = Number.parseFloat(rawValue)
+		if (Number.isFinite(n)) {
+			setLastValidValue(rawValue)
+		}
+	}, [rawValue])
 
-	const toggleSwitch = () => {
-		const newValue = !isEnabled
-		setIsEnabled(newValue)
-		publishMqtt(controlTopic, newValue ? 'ON' : 'OFF')
-	}
+	const displayedValue = (() => {
+		if (!enabled) {
+			return format === 'float' ? '0.0' : '0'
+		}
 
-	const value = format === 'int'
-		? Math.round(Number.parseFloat(rawValue)).toString()
-		: Number.parseFloat(rawValue).toFixed(1)
+		const n = Number.parseFloat(lastValidValue)
+		if (!Number.isFinite(n)) {
+			return format === 'float' ? '0.0' : '0'
+		}
+
+		return format === 'int'
+			? Math.round(n).toString()
+			: n.toFixed(1)
+	})()
 
 	return (
 		<View style={styles.card}>
 			<View style={styles.infoBlock}>
 				<View style={styles.topRow}>
-					<Text style={styles.value}>{value}</Text>
-					<MaterialCommunityIcons name={iconName as any} size={32} color="#FFFFFF" />
+					<Text style={styles.value}>{displayedValue}</Text>
+					<MaterialCommunityIcons
+						name={iconName as any}
+						size={32}
+						color="#FFFFFF"
+					/>
 				</View>
+
 				<Text style={styles.label}>{title}</Text>
 				<View style={styles.separator} />
-			</View>
-
-			<View style={styles.bottomBlock}>
-				<Switch
-					trackColor={{ false: '#4A4747', true: '#FFB267' }}
-					thumbColor={isEnabled ? '#1F1C1C' : '#EAEAEA'}
-					onValueChange={toggleSwitch}
-					value={isEnabled}
-					style={styles.switch}
-				/>
 			</View>
 		</View>
 	)
@@ -99,12 +98,5 @@ const styles = StyleSheet.create({
 		height: 1,
 		backgroundColor: 'rgba(255,255,255,0.12)',
 		marginBottom: 12,
-	},
-	bottomBlock: {
-		flex: 3,
-		justifyContent: 'center',
-	},
-	switch: {
-		alignSelf: 'flex-end',
 	},
 })
